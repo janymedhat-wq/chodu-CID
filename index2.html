@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ACP Pradyuman's Investigation Run</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Anti-Copy CSS */
+        * {
+            -webkit-user-select: none; /* Safari */
+            -ms-user-select: none; /* IE 10 and Update 11 */
+            user-select: none; /* Standard syntax */
+            -webkit-touch-callout: none; /* Prevent long-press on mobile */
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #f0f4f8;
+            font-family: 'Arial', sans-serif;
+            touch-action: manipulation;
+        }
+        #game-container {
+            width: 100%;
+            height: 450px;
+            border-bottom: 6px solid #444;
+            position: relative;
+            background: linear-gradient(to bottom, #a1c4fd 0%, #c2e9fb 100%);
+            overflow: hidden;
+            cursor: pointer;
+        }
+        #acp, #thief {
+            position: absolute;
+            bottom: 0;
+            width: 80px;
+            height: 110px;
+            z-index: 10;
+            transition: transform 0.2s;
+        }
+        #acp {
+            left: 60px;
+        }
+        #thief {
+            left: 280px;
+        }
+        .obstacle {
+            position: absolute;
+            bottom: 0;
+            width: 50px;
+            height: 60px;
+        }
+        #score-board {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-size: 20px;
+            font-weight: bold;
+        }
+        #message-box, #start-screen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 25px;
+            border: 6px solid #ef4444;
+            border-radius: 24px;
+            text-align: center;
+            z-index: 100;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            max-width: 90%;
+            width: 350px;
+        }
+        #start-screen {
+            border-color: #3b82f6;
+        }
+        .ground-texture {
+            position: absolute;
+            bottom: 0;
+            width: 200%;
+            height: 10px;
+            background-image: linear-gradient(90deg, #555 25%, transparent 25%, transparent 50%, #555 50%, #555 75%, transparent 75%, transparent 100%);
+            background-size: 40px 40px;
+            animation: moveGround 2s linear infinite;
+        }
+        @keyframes moveGround {
+            from { transform: translateX(0); }
+            to { transform: translateX(-40px); }
+        }
+        .is-dead {
+            transform: rotate(-90deg) translateY(40px) translateX(-20px);
+            filter: grayscale(0.8) contrast(1.2);
+        }
+        #death-photo {
+            width: 100%;
+            max-height: 220px;
+            object-fit: cover;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            border: 4px solid #ef4444;
+            display: block;
+            pointer-events: none; /* Prevents dragging the image */
+        }
+        .running {
+            animation: bob 0.4s infinite alternate ease-in-out;
+        }
+        @keyframes bob {
+            from { transform: translateY(0); }
+            to { transform: translateY(-5px); }
+        }
+    </style>
+</head>
+<body oncontextmenu="return false;"> <!-- Disables Right Click -->
+
+    <!-- Audio Elements -->
+    <audio id="bg-music" loop>
+        <source src="cidvoic.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="death-sound">
+        <source src="maa.mp3" type="audio/mpeg">
+    </audio>
+
+    <div class="flex flex-col items-center justify-center min-h-screen p-4 bg-gray-100">
+        <div class="mb-4 text-center">
+            <h1 class="text-4xl font-extrabold text-red-700 tracking-tighter uppercase">CID Chase</h1>
+        </div>
+
+        <div id="game-container">
+            <div id="score-board">Score: 0</div>
+            
+            <div id="start-screen">
+                <h2 class="text-2xl font-bold mb-4">Start Investigation?</h2>
+                <button onclick="startGame()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-10 rounded-full shadow-lg transform transition active:scale-95">
+                    PLAY NOW
+                </button>
+            </div>
+
+            <div id="thief" class="running" style="display:none;">
+                <svg viewBox="0 0 80 110" width="80" height="110">
+                    <path d="M15 45 Q40 35 65 45 L70 100 L10 100 Z" fill="#1e293b" />
+                    <g>
+                        <path d="M25 15 Q40 5 55 15 L55 35 Q40 45 25 35 Z" fill="#fde6d2" />
+                        <rect x="25" y="18" width="30" height="8" fill="#000" />
+                        <circle cx="33" cy="22" r="1.5" fill="white" />
+                        <circle cx="47" cy="22" r="1.5" fill="white" />
+                        <path d="M25 18 Q25 8 40 5 Q55 8 55 18 L55 12 Q40 2 25 12 Z" fill="#444" />
+                    </g>
+                    <circle cx="70" cy="80" r="15" fill="#ca8a04" />
+                    <text x="65" y="85" fill="white" font-size="10" font-weight="bold">$</text>
+                </svg>
+            </div>
+
+            <div id="acp" class="running" style="display:none;">
+                <svg viewBox="0 0 80 110" width="80" height="110" id="acp-svg">
+                    <path d="M15 45 Q40 35 65 45 L70 100 L10 100 Z" fill="#334155" />
+                    <path d="M30 40 L50 40 L45 60 L35 60 Z" fill="white" />
+                    <path d="M38 45 L42 45 L40 65 Z" fill="#991b1b" />
+                    <g id="face">
+                        <path d="M25 15 Q40 5 55 15 L55 35 Q40 45 25 35 Z" fill="#fde6d2" />
+                        <path d="M25 18 Q25 8 40 5 Q55 8 55 18 L55 12 Q40 2 25 12 Z" fill="#1a1a1a" />
+                        <g id="eyes-living">
+                            <ellipse cx="33" cy="22" rx="2.5" ry="1.5" fill="black" />
+                            <ellipse cx="47" cy="22" rx="2.5" ry="1.5" fill="black" />
+                        </g>
+                        <g id="eyes-dead" style="display: none;">
+                            <path d="M31 20 L35 24 M35 20 L31 24" stroke="black" stroke-width="1" />
+                            <path d="M45 20 L49 24 M49 20 L45 24" stroke="black" stroke-width="1" />
+                        </g>
+                        <path d="M30 18 Q33 16 36 18" stroke="black" stroke-width="1.5" fill="none" />
+                        <path d="M44 18 Q47 16 50 18" stroke="black" stroke-width="1.5" fill="none" />
+                        <path d="M32 32 Q40 28 48 32" stroke="#1a1a1a" stroke-width="3" fill="none" />
+                    </g>
+                </svg>
+            </div>
+
+            <div id="message-box" style="display:none;">
+                <img id="death-photo" src="dead.jfif" alt="ACP Real Reaction" onerror="this.src='https://placehold.co/400x300/e11d48/ffffff?text=ACP+DEAD+PHOTO'">
+                <h2 id="catchphrase" class="text-3xl font-black text-red-600 mb-6 italic leading-tight"></h2>
+                <button onclick="resetGame()" class="bg-red-600 hover:bg-red-700 text-white font-bold py-4 px-8 rounded-full shadow-lg w-full transition active:scale-95">
+                    RETRY CHASE
+                </button>
+            </div>
+            
+            <div class="ground-texture"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- ANTI-INSPECT PROTECTION ---
+        document.onkeydown = function(e) {
+            // Disable F12
+            if(e.keyCode == 123) return false;
+            // Disable Ctrl+Shift+I (Inspect)
+            if(e.ctrlKey && e.shiftKey && e.keyCode == 'I'.charCodeAt(0)) return false;
+            // Disable Ctrl+Shift+J (Console)
+            if(e.ctrlKey && e.shiftKey && e.keyCode == 'J'.charCodeAt(0)) return false;
+            // Disable Ctrl+U (View Source)
+            if(e.ctrlKey && e.keyCode == 'U'.charCodeAt(0)) return false;
+        };
+
+        const acp = document.getElementById('acp');
+        const thief = document.getElementById('thief');
+        const eyesLiving = document.getElementById('eyes-living');
+        const eyesDead = document.getElementById('eyes-dead');
+        const container = document.getElementById('game-container');
+        const scoreElement = document.getElementById('score-board');
+        const messageBox = document.getElementById('message-box');
+        const startScreen = document.getElementById('start-screen');
+        const catchphraseText = document.getElementById('catchphrase');
+        const deathSound = document.getElementById('death-sound');
+        const bgMusic = document.getElementById('bg-music');
+
+        let isJumping = false;
+        let isGameOver = false;
+        let gameActive = false;
+        let score = 0;
+        let obstacleTimeout;
+        const deathLine = "Abay bhoshri kay";
+
+        function startGame() {
+            startScreen.style.display = 'none';
+            acp.style.display = 'block';
+            thief.style.display = 'block';
+            gameActive = true;
+            bgMusic.play().catch(() => console.log("Audio waiting for interaction"));
+            createObstacle();
+        }
+
+        function stopBgMusic() {
+            bgMusic.pause();
+            bgMusic.currentTime = 0;
+        }
+
+        function playDeathSound() {
+            deathSound.currentTime = 0;
+            deathSound.play().catch(() => {});
+        }
+
+        function jump() {
+            if (isGameOver || !gameActive || isJumping) return;
+            isJumping = true;
+            acp.classList.remove('running');
+            
+            let position = 0;
+            const jumpHeight = 160;
+            const speed = 7;
+
+            let upInterval = setInterval(() => {
+                if (position >= jumpHeight) {
+                    clearInterval(upInterval);
+                    let downInterval = setInterval(() => {
+                        if (position <= 0) {
+                            clearInterval(downInterval);
+                            isJumping = false;
+                            position = 0;
+                            if (!isGameOver) acp.classList.add('running');
+                        } else {
+                            position -= speed;
+                        }
+                        acp.style.bottom = position + 'px';
+                    }, 15);
+                } else {
+                    position += speed;
+                }
+                acp.style.bottom = position + 'px';
+            }, 15);
+        }
+
+        function createObstacle() {
+            if (isGameOver || !gameActive) return;
+            const obstacle = document.createElement('div');
+            obstacle.classList.add('obstacle');
+            obstacle.innerHTML = Math.random() > 0.5 ? 
+                `<svg viewBox="0 0 50 60"><rect x="10" y="0" width="30" height="60" fill="#78350f"/><circle cx="32" cy="35" r="3" fill="#facc15"/></svg>` : 
+                `<svg viewBox="0 0 50 60"><rect x="0" y="30" width="50" height="30" fill="#d6d3d1"/><text x="5" y="50" font-size="8" font-weight="bold">EVIDENCE</text></svg>`;
+
+            container.appendChild(obstacle);
+            let obstaclePosition = container.offsetWidth;
+            obstacle.style.left = obstaclePosition + 'px';
+
+            let timer = setInterval(() => {
+                if (isGameOver) { clearInterval(timer); return; }
+                obstaclePosition -= 8 + (score / 15);
+                obstacle.style.left = obstaclePosition + 'px';
+                const acpRect = acp.getBoundingClientRect();
+                const obsRect = obstacle.getBoundingClientRect();
+
+                if (acpRect.right > obsRect.left + 25 && acpRect.left < obsRect.right - 25 && acpRect.bottom > obsRect.top + 15) {
+                    gameOver();
+                    clearInterval(timer);
+                }
+                if (obstaclePosition < -60) {
+                    clearInterval(timer);
+                    obstacle.remove();
+                    if (!isGameOver) {
+                        score++;
+                        scoreElement.innerHTML = `Score: ${score}`;
+                    }
+                }
+            }, 20);
+            obstacleTimeout = setTimeout(createObstacle, Math.random() * 1000 + Math.max(700, 1800 - (score * 25)));
+        }
+
+        function gameOver() {
+            isGameOver = true;
+            clearTimeout(obstacleTimeout);
+            stopBgMusic(); 
+            acp.classList.remove('running');
+            thief.classList.remove('running');
+            acp.classList.add('is-dead');
+            eyesLiving.style.display = 'none';
+            eyesDead.style.display = 'block';
+            catchphraseText.innerText = deathLine;
+            messageBox.style.display = 'block';
+            playDeathSound(); 
+        }
+
+        function resetGame() {
+            isGameOver = false;
+            score = 0;
+            scoreElement.innerHTML = `Score: 0`;
+            messageBox.style.display = 'none';
+            acp.classList.remove('is-dead');
+            acp.classList.add('running');
+            thief.classList.add('running');
+            eyesLiving.style.display = 'block';
+            eyesDead.style.display = 'none';
+            acp.style.bottom = '0px';
+            isJumping = false;
+            document.querySelectorAll('.obstacle').forEach(obs => obs.remove());
+            if(!isGameOver) bgMusic.play().catch(() => {});
+            createObstacle();
+        }
+
+        window.addEventListener('keydown', (e) => { if (e.code === 'Space' || e.code === 'ArrowUp') jump(); });
+        container.addEventListener('mousedown', jump);
+        container.addEventListener('touchstart', (e) => { e.preventDefault(); jump(); });
+
+    </script>
+</body>
+</html>
